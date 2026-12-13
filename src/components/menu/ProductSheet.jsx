@@ -5,37 +5,43 @@ import Stepper from "@/components/ui/Stepper";
 import ShareButton from "@/components/ui/ShareButton";
 import { addItem } from "@/lib/cart";
 import {
-  MAX_MEATS,
+  MAX_AGREGADO_QTY,
   SITE_NAME,
+  acceptsAgregados,
+  agregadosPrice,
   baseMeats,
   formatPrice,
   includesFries,
   isCustomizable,
   linePrice,
   meatLabel,
+  meatOptions,
+  pickAgregados,
   productPath,
 } from "@/lib/site";
 import ProductImage from "./ProductImage";
 import { Price } from "./ProductRow";
 import s from "./menu.module.css";
 
-function ProductForm({ product, onAdded }) {
+function ProductForm({ product, agregados, onAdded }) {
   const custom = isCustomizable(product);
   const base = baseMeats(product);
+  const extrasList = acceptsAgregados(product) ? agregados || [] : [];
   const [meats, setMeats] = useState(base);
   const [qty, setQty] = useState(1);
   const [nota, setNota] = useState("");
+  const [extras, setExtras] = useState({});
 
-  const unit = linePrice(product, { meats });
+  const picked = pickAgregados(extras, extrasList);
+  const unit = linePrice(product, { meats }) + agregadosPrice(picked);
   const total = unit * qty;
 
   function add() {
-    addItem({ id: product.id, qty, meats: custom ? meats : null, nota });
+    addItem({ id: product.id, qty, meats: custom ? meats : null, nota, extras: extrasList.length ? extras : null });
     onAdded(qty);
   }
 
-  const meatOptions = [];
-  for (let n = base; n <= MAX_MEATS; n++) meatOptions.push(n);
+  const meatList = meatOptions(product);
 
   return (
     <>
@@ -49,11 +55,11 @@ function ProductForm({ product, onAdded }) {
       {product.descripcion ? <p className={s.sheetDesc}>{product.descripcion}</p> : null}
       {includesFries(product) ? <p className={s.fries}>Incluye papas fritas</p> : null}
 
-      {custom && meatOptions.length > 1 ? (
+      {custom && meatList.length > 1 ? (
         <fieldset className={s.optGroup}>
           <legend className={s.optLegend}>Cantidad de carnes</legend>
           <div className={s.optList}>
-            {meatOptions.map((n) => (
+            {meatList.map((n) => (
               <label key={n} className={s.opt}>
                 <input type="radio" name="meats" value={n} checked={meats === n} onChange={() => setMeats(n)} />
                 <span className={s.optLabel}>{meatLabel(n)}</span>
@@ -61,6 +67,33 @@ function ProductForm({ product, onAdded }) {
               </label>
             ))}
           </div>
+        </fieldset>
+      ) : null}
+
+      {extrasList.length ? (
+        <fieldset className={s.optGroup}>
+          <legend className={s.optLegend}>Agregados</legend>
+          <ul className={s.optList}>
+            {extrasList.map((a) => {
+              const n = extras[a.key] || 0;
+              return (
+                <li key={a.key} className={s.extra} data-active={n > 0 ? "true" : "false"}>
+                  <span className={s.extraText}>
+                    <span className={s.optLabel}>{a.nombre}</span>
+                    <span className={s.optPrice}>+{formatPrice(a.precio)}</span>
+                  </span>
+                  <Stepper
+                    size="sm"
+                    min={0}
+                    max={MAX_AGREGADO_QTY}
+                    value={n}
+                    label={a.nombre}
+                    onChange={(v) => setExtras((e) => ({ ...e, [a.key]: v }))}
+                  />
+                </li>
+              );
+            })}
+          </ul>
         </fieldset>
       ) : null}
 
@@ -90,13 +123,14 @@ function ProductForm({ product, onAdded }) {
   );
 }
 
-export default function ProductSheet({ product, onClose, onAdded }) {
+export default function ProductSheet({ product, agregados, onClose, onAdded }) {
   return (
     <Sheet open={Boolean(product)} onClose={onClose} title={product?.nombre || "Producto"} hideTitle>
       {product ? (
         <ProductForm
           key={product.id}
           product={product}
+          agregados={agregados}
           onAdded={(qty) => {
             onAdded?.(product, qty);
             onClose();

@@ -3,15 +3,29 @@ import { Share2 } from "lucide-react";
 import { whatsappShareUrl } from "@/lib/site";
 
 /**
+ * Dominio público del sitio, tomado del <link rel="canonical"> que arma el servidor con SITE_URL.
+ * Así, compartir desde una URL de preview de Vercel (protegida con login, WhatsApp no la puede
+ * leer) igual manda el link de producción, que sí muestra la vista previa.
+ * En desarrollo el canónico es localhost: ahí se usa el dominio actual.
+ */
+function shareOrigin() {
+  const here = window.location.origin;
+  try {
+    const canonical = new URL(document.querySelector('link[rel="canonical"]')?.href || here).origin;
+    return /\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(canonical) ? here : canonical;
+  } catch {
+    return here;
+  }
+}
+
+/**
  * Comparte el link de una página del sitio. En el celular abre el menú nativo de compartir
  * (WhatsApp, Instagram, etc.); donde no existe, abre WhatsApp con el texto y el link.
- * La URL se arma con el dominio desde el que se está viendo el sitio, así la vista previa
- * (og:image de esa página) siempre apunta al deploy real.
  */
 export default function ShareButton({ title, text, path = "/", label = "Compartir", compact = false, className = "btn btn-ghost" }) {
   async function share(e) {
     e.stopPropagation();
-    const url = new URL(path, window.location.origin).href;
+    const url = new URL(path, shareOrigin()).href;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, text, url });

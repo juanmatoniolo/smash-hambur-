@@ -3,9 +3,15 @@ import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
 import { getDatos, saveDatos } from "@/lib/admin-data";
 import { authError } from "@/lib/session";
-import { SHIPPING_ZONES, envioLabel, fullAddress, instagramUrl, facebookUrl, waNumber } from "@/lib/site";
+import { Plus, X } from "lucide-react";
+import { DEFAULT_AGREGADOS, MAX_AGREGADOS, SHIPPING_ZONES, envioLabel, localAgregados, fullAddress, instagramUrl, facebookUrl, waNumber } from "@/lib/site";
 import { useDashboard } from "./DashboardShell";
 import s from "./dashboard.module.css";
+
+let rowSeq = 0;
+// id local solo para las keys de React: el nombre puede cambiar mientras se escribe.
+const newRow = (nombre = "", precio = "") => ({ id: ++rowSeq, nombre, precio });
+const toRows = (list) => list.map((a) => newRow(a.nombre, String(a.precio)));
 
 export default function DatosForm() {
   const { local } = useDashboard();
@@ -23,6 +29,7 @@ export default function DatosForm() {
           costoEnvio: d.costoEnvio === null || d.costoEnvio === undefined ? "" : String(d.costoEnvio),
           costoEnvioFuera: d.costoEnvioFuera === null || d.costoEnvioFuera === undefined ? "" : String(d.costoEnvioFuera),
           redes: { instagram: d.redes?.instagram || "", facebook: d.redes?.facebook || "" },
+          agregados: toRows(localAgregados(d.agregados)),
         })
       )
       .catch((e) => setStatus({ saving: false, msg: "", error: authError(e) }));
@@ -33,6 +40,8 @@ export default function DatosForm() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const setNested = (g, k) => (e) => setForm((f) => ({ ...f, [g]: { ...f[g], [k]: e.target.value } }));
   const wa = waNumber(form.whatsapp);
+  const setAgregado = (i, k, v) =>
+    setForm((f) => ({ ...f, agregados: f.agregados.map((a, j) => (j === i ? { ...a, [k]: v } : a)) }));
 
   async function submit(e) {
     e.preventDefault();
@@ -90,6 +99,49 @@ export default function DatosForm() {
             ))}
           </div>
           <span className="hint">Vacío = a confirmar, 0 = gratis.</span>
+        </div>
+      </fieldset>
+
+      <fieldset className={s.card}>
+        <legend className={s.legend}>Agregados de las hamburguesas</legend>
+        <p className="hint">El cliente los suma a cada burger y el precio se agrega al total. Si los quitás todos, la carta no ofrece agregados.</p>
+        {form.agregados.map((a, i) => (
+          <div key={a.id} className={s.agregado}>
+            <label className="field">
+              <span>Agregado</span>
+              <input className="input" value={a.nombre} onChange={(e) => setAgregado(i, "nombre", e.target.value)} maxLength={40} placeholder="Ej: Bacon extreme" />
+            </label>
+            <label className="field">
+              <span>Precio ($)</span>
+              <input
+                className="input"
+                inputMode="numeric"
+                value={a.precio}
+                onChange={(e) => setAgregado(i, "precio", e.target.value.replace(/\D/g, "").slice(0, 9))}
+                placeholder="0"
+              />
+            </label>
+            <button
+              type="button"
+              className={s.iconAction}
+              aria-label={`Quitar ${a.nombre || `agregado ${i + 1}`}`}
+              onClick={() => setForm((f) => ({ ...f, agregados: f.agregados.filter((_, j) => j !== i) }))}
+            >
+              <X size={18} aria-hidden />
+            </button>
+          </div>
+        ))}
+        <div className={s.dayActions}>
+          {form.agregados.length < MAX_AGREGADOS ? (
+            <button type="button" className="btn btn-ghost" onClick={() => setForm((f) => ({ ...f, agregados: [...f.agregados, newRow()] }))}>
+              <Plus size={18} aria-hidden /> Otro agregado
+            </button>
+          ) : null}
+          {form.agregados.length === 0 ? (
+            <button type="button" className="btn btn-ghost" onClick={() => setForm((f) => ({ ...f, agregados: toRows(DEFAULT_AGREGADOS) }))}>
+              Cargar los de la carta impresa
+            </button>
+          ) : null}
         </div>
       </fieldset>
 

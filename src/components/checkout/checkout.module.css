@@ -132,6 +132,13 @@
   color: var(--text-faint);
 }
 
+.lineExtras {
+  margin-top: -4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .lineField {
   display: grid;
   gap: 4px;

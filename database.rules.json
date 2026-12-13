@@ -75,6 +75,15 @@
             "panEspecial": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
             "$otro": { ".validate": false }
           },
+          "agregados": {
+            ".validate": "newData.hasChildren() || newData.val() === false",
+            "$i": {
+              ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['nombre', 'precio'])",
+              "nombre": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+              "precio": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+              "$otro": { ".validate": false }
+            }
+          },
           "redes": {
             "$red": { ".validate": "$red.matches(/^(instagram|facebook|twitter)$/) && newData.isString() && newData.val().length <= 200" }
           },

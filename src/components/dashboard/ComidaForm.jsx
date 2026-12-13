@@ -252,14 +252,14 @@ function ComidaEditor({ id, onFinished }) {
                   .map(([n, k]) => (
                     <label key={k} className="field">
                       <span>Precio {meatLabel(Number(n)).toLowerCase()} ($)</span>
-                      <input className="input" inputMode="numeric" value={form.precios[k]} onChange={setMeatPrice(k)} placeholder="Automático" />
+                      <input className="input" inputMode="numeric" value={form.precios[k]} onChange={setMeatPrice(k)} placeholder="No se ofrece" />
                     </label>
                   ))
               : null}
           </div>
           {form.categoria !== "bebidas" && meatsValue > 0 ? (
             <p className="hint">
-              El cliente elige de {meatsValue} a {MAX_MEATS} carnes. Cada precio es el total. Vacío = +$3.000, +$5.000 y +$7.000 sobre 1 carne.
+              Cada precio es el total de la hamburguesa. Vacío = esa opción no aparece en la carta (máximo {MAX_MEATS} carnes).
             </p>
           ) : null}
 

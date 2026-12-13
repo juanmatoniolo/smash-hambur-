@@ -27,7 +27,7 @@ const EMPTY_BUYER = {
 export default function CheckoutApp({ data }) {
   const { productos, datos, horarios } = data;
   const items = useCart();
-  const { lines, subtotal, count } = priceCart(items, productos);
+  const { lines, subtotal, count } = priceCart(items, productos, datos.agregados);
   const status = useOpenStatus(horarios);
   const [savedBuyer, setBuyer] = useState(EMPTY_BUYER);
   const buyer = allowedBuyer(savedBuyer, datos);

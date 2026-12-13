@@ -63,12 +63,29 @@ export function useCart() {
   return useSyncExternalStore(subscribe, read, () => EMPTY);
 }
 
-export function lineKey({ id, meats, nota }) {
-  return [id, meats ?? "", (nota || "").trim().toLowerCase()].join("|");
+/** { key: cantidad } sin ceros, para guardar y comparar líneas. */
+function cleanExtras(extras) {
+  const out = {};
+  if (!extras || typeof extras !== "object") return out;
+  for (const [k, v] of Object.entries(extras)) {
+    const n = Math.round(Number(v));
+    if (k && Number.isFinite(n) && n > 0) out[k] = Math.min(99, n);
+  }
+  return out;
 }
 
-export function addItem({ id, qty = 1, meats = null, nota = "" }) {
+export function lineKey({ id, meats, nota, extras }) {
+  const ex = Object.entries(cleanExtras(extras))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, n]) => `${k}*${n}`)
+    .join(",");
+  return [id, meats ?? "", (nota || "").trim().toLowerCase(), ex].join("|");
+}
+
+export function addItem({ id, qty = 1, meats = null, nota = "", extras = null }) {
   const item = { id, qty, meats, nota: nota.trim().slice(0, 200) };
+  const ex = cleanExtras(extras);
+  if (Object.keys(ex).length) item.extras = ex;
   item.key = lineKey(item);
   const items = read();
   const found = items.find((i) => i.key === item.key);

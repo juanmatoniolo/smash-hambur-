@@ -5,7 +5,7 @@ import { createUserWithEmailAndPassword, getAuth, inMemoryPersistence, sendPassw
 import { get, push, ref, remove, set, update } from "firebase/database";
 import { firebaseConfig, getAuthClient, getDb } from "./firebase";
 import { idToken } from "./session";
-import { CATEGORIES, INGREDIENT_GROUPS, MAX_BASE_MEATS, MEAT_PRICE_KEYS, MIN_MEATS, categoryOf, cleanIngredients, hasIngredients, ingredientsText } from "./site";
+import { CATEGORIES, INGREDIENT_GROUPS, MAX_BASE_MEATS, MEAT_PRICE_KEYS, MIN_MEATS, categoryOf, cleanAgregados, cleanIngredients, hasIngredients, ingredientsText } from "./site";
 import { MAX_FRANJAS, WEEK_ORDER, isHHMM } from "@/utils/horarios";
 
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
@@ -114,6 +114,11 @@ export function cleanDatos(raw) {
     costoEnvio: costo === "" ? null : money(costo),
     costoEnvioFuera: costoFuera === "" ? null : money(costoFuera),
     redes: { instagram: txt(raw.redes?.instagram, 120), facebook: txt(raw.redes?.facebook, 160) },
+    // false = el dueño sacó todos (sin el nodo, la carta usaría los de la carta impresa).
+    agregados: (() => {
+      const list = cleanAgregados((raw.agregados || []).map((a) => ({ nombre: a?.nombre, precio: money(a?.precio) })));
+      return list.length ? list.map(({ nombre, precio }) => ({ nombre, precio })) : false;
+    })(),
   };
 }
 

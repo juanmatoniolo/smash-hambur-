@@ -1,5 +1,5 @@
 // Normalización de datos de la base. Sin dependencias de runtime: sirve en server, cliente y OG.
-import { CATEGORIES, categoryOf, MAX_MEATS, MEAT_PRICE_KEYS, MIN_MEATS, cleanOptions } from "./site";
+import { CATEGORIES, categoryOf, MAX_MEATS, MEAT_PRICE_KEYS, MIN_MEATS, cleanOptions, localAgregados } from "./site";
 
 function str(v, max = 500) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -58,6 +58,7 @@ export function normalizeDatos(raw) {
     costoEnvio: costoOrNull(r.costoEnvio),
     costoEnvioFuera: costoOrNull(r.costoEnvioFuera),
     opciones: cleanOptions(r.opciones),
+    agregados: localAgregados(r.agregados),
     redes: { instagram: str(redes.instagram, 120), facebook: str(redes.facebook, 160) },
   };
 }

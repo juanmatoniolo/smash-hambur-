@@ -88,15 +88,13 @@ export function categoryLabel(id) {
 
 /* ---------------- Personalización del rubro ---------------- */
 
-// Carnes (medallones): cualquier producto con `medallones` cargado (1 a 4) deja elegir la cantidad.
-// Las hamburguesas siempre dejan elegir (sin dato, base 1). El precio cargado es el de la base y
-// cada opción suma la diferencia de MEAT_SURCHARGE. La base máxima es 3 para que haya algo que elegir.
+// Carnes (medallones): cualquier producto con `medallones` cargado (1 a 3) es la base.
+// Las hamburguesas sin dato arrancan en 1. El precio cargado (`valor`) es el de la base y cada
+// opción con más carnes se ofrece SOLO si el dueño le cargó precio propio en `precios`.
 export const MIN_MEATS = 1;
 export const MAX_MEATS = 4;
 export const MAX_BASE_MEATS = MAX_MEATS - 1;
 export const MEAT_LABELS = { 1: "Simple", 2: "Doble", 3: "Triple", 4: "Cuádruple" };
-// Recargo sobre el precio de 1 carne, para productos sin precio propio en `precios`.
-export const MEAT_SURCHARGE = { 1: 0, 2: 3000, 3: 5000, 4: 7000 };
 // Claves de `precios` en la base. Con texto y no números para que Firebase no lo convierta en array.
 export const MEAT_PRICE_KEYS = { 2: "doble", 3: "triple", 4: "cuadruple" };
 
@@ -173,6 +171,75 @@ export function ingredientsText(raw) {
   const clean = cleanIngredients(raw);
   const names = INGREDIENT_GROUPS.flatMap(({ id }) => clean[id]);
   return names.length ? `${names.join(", ")}.` : "";
+}
+
+/* ---------------- Agregados ---------------- */
+
+// Lista que el dueño edita en el panel (datos.agregados): nombre y precio de cada uno.
+// Se ofrecen en las hamburguesas. Cada agregado se identifica por su nombre normalizado,
+// así un carrito guardado sigue funcionando si el dueño reordena la lista.
+export const MAX_AGREGADOS = 20;
+export const MAX_AGREGADO_QTY = 5;
+const MAX_AGREGADO_NAME = 40;
+
+// Los de la carta impresa. Se usan mientras el dueño no haya guardado su propia lista
+// (datos.agregados sin cargar). Si los quita todos se guarda `false` y no se ofrece ninguno.
+export const DEFAULT_AGREGADOS = [
+  { nombre: "Bacon extreme", precio: 1000 },
+  { nombre: "Huevo", precio: 1000 },
+  { nombre: "Crispy", precio: 1000 },
+  { nombre: "Barbacoa", precio: 1000 },
+  { nombre: "Salsa chimichurri", precio: 1000 },
+  { nombre: "Salsa Staker", precio: 1000 },
+  { nombre: "Blend de carne de 100 g", precio: 3500 },
+  { nombre: "Otro cono de papas", precio: 4000 },
+];
+
+/** [{ key, nombre, precio }] sin repetidos ni nombres vacíos, en el orden que cargó el dueño. */
+export function cleanAgregados(raw) {
+  const list = Array.isArray(raw) ? raw : Object.values(raw && typeof raw === "object" ? raw : {});
+  const seen = new Set();
+  const out = [];
+  for (const a of list) {
+    const nombre = String(a?.nombre ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_AGREGADO_NAME);
+    const key = ingredientKey(nombre);
+    if (!key || seen.has(key)) continue;
+    const precio = Math.round(Number(a?.precio));
+    seen.add(key);
+    out.push({ key, nombre, precio: Number.isFinite(precio) && precio >= 0 ? precio : 0 });
+    if (out.length >= MAX_AGREGADOS) break;
+  }
+  return out;
+}
+
+/** Lista vigente del local: la guardada, ninguna (false) o la de la carta impresa si nunca se cargó. */
+export function localAgregados(raw) {
+  if (raw === false) return [];
+  if (raw === null || raw === undefined) return cleanAgregados(DEFAULT_AGREGADOS);
+  return cleanAgregados(raw);
+}
+
+export function acceptsAgregados(product) {
+  return product?.categoria === "hamburguesas";
+}
+
+/**
+ * Cruza lo elegido ({ key: cantidad }) con la lista actual del local.
+ * Lo que el dueño borró desaparece y los precios son siempre los vigentes.
+ */
+export function pickAgregados(selection, agregados) {
+  if (!selection || typeof selection !== "object") return [];
+  return cleanAgregados(agregados)
+    .map((a) => ({ ...a, qty: Math.min(MAX_AGREGADO_QTY, Math.max(0, Math.round(Number(selection[a.key]) || 0))) }))
+    .filter((a) => a.qty > 0);
+}
+
+export function agregadosPrice(picked) {
+  return picked.reduce((sum, a) => sum + a.precio * a.qty, 0);
+}
+
+export function agregadoText(a) {
+  return `${a.qty > 1 ? `${a.qty} x ` : ""}${a.nombre}`;
 }
 
 /* ---------------- Zonas de envío ---------------- */
@@ -261,25 +328,34 @@ export function unitPrice(p) {
   return hasOffer(p) ? Number(p.valorOferta) : Number(p?.valor) || 0;
 }
 
-/** Precio unitario de una línea con sus opciones. */
-export function linePrice(product, options = {}) {
-  let price = unitPrice(product);
-  if (isCustomizable(product)) {
-    const base = baseMeats(product);
-    const meats = clampMeats(options.meats ?? base, base);
-    if (meats === base) return price;
-    const own = Number(product.precios?.[MEAT_PRICE_KEYS[meats]]);
-    // Con oferta, el precio propio mantiene el mismo descuento en pesos que el precio base.
-    if (own > 0) return Math.max(0, own - (Number(product.valor) - price));
-    price += MEAT_SURCHARGE[meats] - MEAT_SURCHARGE[base];
-  }
-  return price;
+function ownMeatPrice(product, n) {
+  const own = Number(product?.precios?.[MEAT_PRICE_KEYS[n]]);
+  return Number.isFinite(own) && own > 0 ? own : 0;
 }
 
-export function clampMeats(n, base = MIN_MEATS) {
+/** Cantidades de carne que se ofrecen: la base y las que tienen precio cargado. */
+export function meatOptions(product) {
+  if (!isCustomizable(product)) return [];
+  const base = baseMeats(product);
+  const out = [base];
+  for (let n = base + 1; n <= MAX_MEATS; n++) if (ownMeatPrice(product, n)) out.push(n);
+  return out;
+}
+
+/** Lo elegido si se sigue ofreciendo; si no (carrito viejo, precio borrado), la base. */
+export function pickMeats(product, n) {
   const v = Math.round(Number(n));
-  if (!Number.isFinite(v)) return base;
-  return Math.min(MAX_MEATS, Math.max(base, v));
+  return meatOptions(product).includes(v) ? v : baseMeats(product);
+}
+
+/** Precio unitario de una línea con sus opciones. */
+export function linePrice(product, options = {}) {
+  const price = unitPrice(product);
+  if (!isCustomizable(product)) return price;
+  const meats = pickMeats(product, options.meats ?? baseMeats(product));
+  if (meats === baseMeats(product)) return price;
+  // Con oferta, el precio propio mantiene el mismo descuento en pesos que el precio base.
+  return Math.max(0, ownMeatPrice(product, meats) - (Number(product.valor) - price));
 }
 
 const ARS = new Intl.NumberFormat("es-AR", {

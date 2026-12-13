@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import Stepper from "@/components/ui/Stepper";
 import ProductImage from "@/components/menu/ProductImage";
 import { removeItem, updateItem } from "@/lib/cart";
-import { MAX_MEATS, baseMeats, formatPrice, isCustomizable, meatLabel } from "@/lib/site";
+import { agregadoText, baseMeats, formatPrice, isCustomizable, meatLabel, meatOptions } from "@/lib/site";
 import s from "./checkout.module.css";
 
 export default function CartLine({ line }) {
@@ -15,8 +15,7 @@ export default function CartLine({ line }) {
   const meatsId = `meats-${line.key}`;
   const notaId = `nota-${line.key}`;
 
-  const meatOptions = [];
-  for (let n = base; n <= MAX_MEATS; n++) meatOptions.push(n);
+  const meatList = meatOptions(product);
 
   return (
     <li className={s.line}>
@@ -27,8 +26,14 @@ export default function CartLine({ line }) {
           <span className={s.lineTotal}>{formatPrice(line.total)}</span>
         </div>
         <p className={s.lineUnit}>{formatPrice(line.unit)} c/u</p>
+        {line.extras?.length ? (
+          <p className={s.lineExtras}>
+            <span className="visually-hidden">Agregados: </span>
+            {line.extras.map((a) => `+ ${agregadoText(a)}`).join(" · ")}
+          </p>
+        ) : null}
 
-        {custom && meatOptions.length > 1 ? (
+        {custom && meatList.length > 1 ? (
           <div className={s.lineField}>
             <label htmlFor={meatsId}>Carnes</label>
             <select
@@ -37,7 +42,7 @@ export default function CartLine({ line }) {
               value={line.meats ?? base}
               onChange={(e) => updateItem(line.key, { meats: Number(e.target.value) })}
             >
-              {meatOptions.map((n) => (
+              {meatList.map((n) => (
                 <option key={n} value={n}>
                   {meatLabel(n)}
                 </option>

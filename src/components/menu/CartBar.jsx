@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { baseMeats, clampMeats, formatPrice, isCustomizable, linePrice } from "@/lib/site";
+import { acceptsAgregados, agregadosPrice, baseMeats, formatPrice, isCustomizable, linePrice, pickAgregados, pickMeats } from "@/lib/site";
 import s from "./menu.module.css";
 
-/** Totales del carrito con precios del servidor. Ignora productos que ya no existen. */
-export function priceCart(items, productos) {
+/** Totales del carrito con precios del servidor. Ignora productos y agregados que ya no existen. */
+export function priceCart(items, productos, agregados = []) {
   const byId = new Map(productos.filter((p) => !p.oculto).map((p) => [p.id, p]));
   let count = 0;
   let subtotal = 0;
@@ -15,19 +15,19 @@ export function priceCart(items, productos) {
     const product = byId.get(it.id);
     if (!product) continue;
     // Un carrito guardado puede traer una cantidad de carnes que ya no existe.
-    const base = baseMeats(product);
-    const meats = isCustomizable(product) ? clampMeats(it.meats ?? base, base) : null;
-    const unit = linePrice(product, { meats });
+    const meats = isCustomizable(product) ? pickMeats(product, it.meats ?? baseMeats(product)) : null;
+    const extras = acceptsAgregados(product) ? pickAgregados(it.extras, agregados) : [];
+    const unit = linePrice(product, { meats }) + agregadosPrice(extras);
     count += it.qty;
     subtotal += unit * it.qty;
-    lines.push({ ...it, meats, product, unit, total: unit * it.qty });
+    lines.push({ ...it, meats, extras, product, unit, total: unit * it.qty });
   }
   return { count, subtotal, lines };
 }
 
-export default function CartBar({ productos }) {
+export default function CartBar({ productos, agregados }) {
   const items = useCart();
-  const { count, subtotal } = priceCart(items, productos);
+  const { count, subtotal } = priceCart(items, productos, agregados);
   if (count === 0) return null;
 
   return (

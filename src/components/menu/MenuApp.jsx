@@ -59,10 +59,11 @@ export default function MenuApp({ data, spotlightId = null, footer = true }) {
 
       {footer ? <SiteFooter datos={datos} /> : null}
 
-      <CartBar productos={productos} />
+      <CartBar productos={productos} agregados={datos.agregados} />
 
       <ProductSheet
         product={selected}
+        agregados={datos.agregados}
         onClose={() => setSelected(null)}
         onAdded={(p, qty) => setToast(`Agregaste ${qty > 1 ? `${qty} x ` : ""}${p.nombre}`)}
       />

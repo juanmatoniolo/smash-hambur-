@@ -1092,6 +1092,13 @@ button.dropEmpty:hover {
   gap: 8px;
 }
 
+.agregado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  align-items: end;
+  gap: 8px;
+}
+
 .franjaNote {
   grid-column: 1 / -1;
   margin-top: -4px;
