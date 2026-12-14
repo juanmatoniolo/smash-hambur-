@@ -192,7 +192,6 @@ export const DEFAULT_AGREGADOS = [
   { nombre: "Salsa chimichurri", precio: 1000 },
   { nombre: "Salsa Staker", precio: 1000 },
   { nombre: "Blend de carne de 100 g", precio: 3500 },
-  { nombre: "Otro cono de papas", precio: 4000 },
 ];
 
 /** [{ key, nombre, precio }] sin repetidos ni nombres vacíos, en el orden que cargó el dueño. */
